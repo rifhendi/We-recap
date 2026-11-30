@@ -32,6 +32,9 @@ secrets.json
 *.tmp
 *.pdf
 TestResults/
+Publish/
+dist/
 tools/
 *.exe
+!We-Recap.exe
 

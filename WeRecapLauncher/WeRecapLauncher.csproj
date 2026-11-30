@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>..\SiteAttendance\wwwroot\favicon.ico</ApplicationIcon>
+    <AssemblyName>We-Recap</AssemblyName>
+    <RootNamespace>WeRecapLauncher</RootNamespace>
+  </PropertyGroup>
+
+</Project>
