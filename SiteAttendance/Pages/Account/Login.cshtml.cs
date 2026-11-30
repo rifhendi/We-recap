@@ -69,27 +69,36 @@ public class LoginModel : PageModel
             return Page();
         }
 
-        var usernameOrEmail = Input.Username.Trim();
-        var user = await _userManager.FindByNameAsync(usernameOrEmail) 
-                   ?? await _userManager.FindByEmailAsync(usernameOrEmail);
-
-        if (user == null)
+        try
         {
-            ModelState.AddModelError(string.Empty, "Username atau password yang dimasukkan salah.");
+            var usernameOrEmail = Input.Username.Trim();
+            var user = await _userManager.FindByNameAsync(usernameOrEmail) 
+                       ?? await _userManager.FindByEmailAsync(usernameOrEmail);
+
+            if (user == null)
+            {
+                ModelState.AddModelError(string.Empty, "Username atau password yang dimasukkan salah.");
+                return Page();
+            }
+
+            var result = await _signInManager.PasswordSignInAsync(user.UserName!, Input.Password, Input.RememberMe, lockoutOnFailure: false);
+
+            if (result.Succeeded)
+            {
+                await _auditLog.LogAsync(user.UserName, "LOGIN", "Account", user.Id, "Login administrator berhasil.");
+                _logger.LogInformation("Administrator '{Username}' berhasil login.", user.UserName);
+                return LocalRedirect(returnUrl);
+            }
+
+            ModelState.AddModelError(string.Empty, "Password tidak cocok. Silakan coba kembali.");
             return Page();
         }
-
-        var result = await _signInManager.PasswordSignInAsync(user.UserName!, Input.Password, Input.RememberMe, lockoutOnFailure: false);
-
-        if (result.Succeeded)
+        catch (Exception ex)
         {
-            await _auditLog.LogAsync(user.UserName, "LOGIN", "Account", user.Id, "Login administrator berhasil.");
-            _logger.LogInformation("Administrator '{Username}' berhasil login.", user.UserName);
-            return LocalRedirect(returnUrl);
+            _logger.LogError(ex, "Gagal memproses login.");
+            ModelState.AddModelError(string.Empty, $"Koneksi database bermasalah: {ex.Message}");
+            return Page();
         }
-
-        ModelState.AddModelError(string.Empty, "Password tidak cocok. Silakan coba kembali.");
-        return Page();
     }
 }
 

@@ -23,12 +23,41 @@ string? databaseUrl = Environment.GetEnvironmentVariable("DATABASE_URL");
 string connectionString = !string.IsNullOrWhiteSpace(databaseUrl)
     ? ConvertDatabaseUrlToNpgsql(databaseUrl)
     : builder.Configuration.GetConnectionString("DefaultConnection") 
-      ?? "Host=localhost;Port=5432;Database=site_attendance_db;Username=postgres;Password=postgres";
+      ?? "Data Source=site_attendance.db";
 
-// 2. Setup Entity Framework Core (PostgreSQL Default / InMemory Preview Support)
+// 2. Setup Entity Framework Core (PostgreSQL Default / Auto-Fallback to SQLite)
 bool useInMemory = builder.Configuration.GetValue<bool>("UseInMemoryDatabase") 
                    || Environment.GetEnvironmentVariable("USE_IN_MEMORY_DB") == "true"
                    || connectionString.Equals("InMemory", StringComparison.OrdinalIgnoreCase);
+
+bool useSqlite = builder.Configuration.GetValue<bool>("UseSqlite")
+                 || Environment.GetEnvironmentVariable("USE_SQLITE") == "true"
+                 || connectionString.StartsWith("Data Source=", StringComparison.OrdinalIgnoreCase)
+                 || connectionString.EndsWith(".db", StringComparison.OrdinalIgnoreCase);
+
+// Cek ketersediaan PostgreSQL jika koneksi mengarah ke PostgreSQL (Supabase / Remote)
+bool isPostgresAvailable = false;
+if (!useInMemory && !useSqlite && !string.IsNullOrWhiteSpace(connectionString))
+{
+    try
+    {
+        var testBuilder = new NpgsqlConnectionStringBuilder(connectionString)
+        {
+            Timeout = 3,
+            CommandTimeout = 3
+        };
+        using var testConn = new NpgsqlConnection(testBuilder.ToString());
+        testConn.Open();
+        isPostgresAvailable = true;
+        Console.WriteLine("[DB Info] Koneksi ke database Cloud PostgreSQL (Supabase) berhasil aktif.");
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine($"[DB Notice] PostgreSQL Cloud tidak dapat tersambung ({ex.Message}). Beralih otomatis ke database lokal SQLite agar login dan aplikasi tetap 100% berjalan normal.");
+    }
+}
+
+string sqliteDbPath = Path.Combine(AppContext.BaseDirectory, "site_attendance.db");
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
 {
@@ -36,7 +65,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     {
         options.UseInMemoryDatabase("SiteAttendanceDemoDb");
     }
-    else
+    else if (isPostgresAvailable)
     {
         options.UseNpgsql(connectionString, npgsqlOptions =>
         {
@@ -45,6 +74,10 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 maxRetryDelay: TimeSpan.FromSeconds(5),
                 errorCodesToAdd: null);
         });
+    }
+    else
+    {
+        options.UseSqlite($"Data Source={sqliteDbPath}");
     }
 });
 

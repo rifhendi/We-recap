@@ -14,8 +14,8 @@ public static class DbInitializer
     {
         try
         {
-            // Terapkan migrasi otomatis jika mendukung, atau fallback ke EnsureCreated
-            if (context.Database.IsRelational())
+            // Terapkan migrasi otomatis jika Npgsql, atau EnsureCreated untuk SQLite / InMemory
+            if (context.Database.IsNpgsql())
             {
                 await context.Database.MigrateAsync();
             }
